@@ -55,9 +55,9 @@ func GetSqlDriver(sqlType string, sqlName string, readDbIsOpen int, dbConf ...Co
 			Policy:   dbresolver.RandomPolicy{},     // sources/replicas 负载均衡策略适用于
 		}
 		err = gormDb.Use(dbresolver.Register(resolverConf).SetConnMaxIdleTime(time.Second * 30).
-			SetConnMaxLifetime(configure.GetDuration(sqlName+".Read.SetConnMaxLifetime") * time.Second).
-			SetMaxIdleConns(configure.GetInt(sqlName + ".Read.SetMaxIdleConns")).
-			SetMaxOpenConns(configure.GetInt(sqlName + ".Read.SetMaxOpenConns")))
+			SetConnMaxLifetime(poolDuration(sqlType, sqlName, "Read", "SetConnMaxLifetime") * time.Second).
+			SetMaxIdleConns(poolInt(sqlType, sqlName, "Read", "SetMaxIdleConns")).
+			SetMaxOpenConns(poolInt(sqlType, sqlName, "Read", "SetMaxOpenConns")))
 		if err != nil {
 			return nil, err
 		}
@@ -77,12 +77,31 @@ func GetSqlDriver(sqlType string, sqlName string, readDbIsOpen int, dbConf ...Co
 		return nil, err
 	} else {
 		rawDb.SetConnMaxIdleTime(time.Second * 30)
-		rawDb.SetConnMaxLifetime(configure.GetDuration(sqlName+".Write.SetConnMaxLifetime") * time.Second)
-		rawDb.SetConnMaxLifetime(configure.GetDuration(sqlName+".Write.SetConnMaxLifetime") * time.Second)
-		rawDb.SetMaxIdleConns(configure.GetInt(sqlName + ".Write.SetMaxIdleConns"))
-		rawDb.SetMaxOpenConns(configure.GetInt(sqlName + ".Write.SetMaxOpenConns"))
+		rawDb.SetConnMaxLifetime(poolDuration(sqlType, sqlName, "Write", "SetConnMaxLifetime") * time.Second)
+		rawDb.SetMaxIdleConns(poolInt(sqlType, sqlName, "Write", "SetMaxIdleConns"))
+		rawDb.SetMaxOpenConns(poolInt(sqlType, sqlName, "Write", "SetMaxOpenConns"))
 		return gormDb, nil
 	}
+}
+
+// poolKey 返回连接池配置的 key，与 getDsn 使用的前缀保持一致，
+// 即 <sqlType>.<sqlName>.<readWrite>.<field>（如 Mysql.third.Write.SetMaxIdleConns）。
+// 旧版本读取时漏掉了 sqlType 前缀，只认 <sqlName>.<readWrite>.<field>，
+// 导致配置在 <sqlType>.<sqlName>.* 下的连接池参数永远取不到值
+// （SetMaxIdleConns 取到 0 时 database/sql 不会复用空闲连接，每次查询都重新建连）。
+func poolKey(sqlType, sqlName, readWrite, field string) (key string, legacy string) {
+	return sqlType + "." + sqlName + "." + readWrite + "." + field,
+		sqlName + "." + readWrite + "." + field
+}
+
+func poolInt(sqlType, sqlName, readWrite, field string) int {
+	key, legacy := poolKey(sqlType, sqlName, readWrite, field)
+	return configure.GetInt(key, configure.GetInt(legacy))
+}
+
+func poolDuration(sqlType, sqlName, readWrite, field string) time.Duration {
+	key, legacy := poolKey(sqlType, sqlName, readWrite, field)
+	return configure.GetDuration(key, configure.GetDuration(legacy))
 }
 
 // 获取一个数据库方言(Dialector),通俗的说就是根据不同的连接参数，获取具体的一类数据库的连接指针
