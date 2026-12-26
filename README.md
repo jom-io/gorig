@@ -147,3 +147,7 @@ go test ./... -v
 ```
 
 For generated persistent CRUD modules, run the default tests first, then run database integration tests after local MySQL or MongoDB configuration is ready.
+
+## License
+
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE) applies to this version. Earlier releases retain their original licenses.

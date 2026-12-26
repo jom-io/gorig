@@ -147,3 +147,7 @@ go test ./... -v
 ```
 
 对于生成的持久化 CRUD 模块，先运行默认测试；本地 MySQL 或 MongoDB 配置就绪后，再运行数据库集成测试。
+
+## 许可证
+
+本版本采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。此前发布的版本保留原有许可。
